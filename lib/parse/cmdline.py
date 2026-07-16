@@ -778,6 +778,67 @@ def cmdLineParser(argv=None):
         general.add_argument("--web-root", dest="webRoot",
             help="Web server document root directory (e.g. \"/var/www\")")
 
+        # Host scan options
+        scanner = parser.add_argument_group("Host scan", "These options orchestrate a full host-wide discovery and SQL injection scan")
+
+        scanner.add_argument("--host-scan", dest="hostScan", action="store_true",
+            help="Discover and test the whole host for SQL injection paths")
+
+        scanner.add_argument("--scan-sources", dest="scanSources",
+            help="Discovery sources (default all): crawl,robots,sitemap,archive,openapi,graphql")
+
+        scanner.add_argument("--scan-scope", dest="scanScope",
+            help="Regexp restricting host-scan discovery scope")
+
+        scanner.add_argument("--param-mine", dest="paramMine", action="store_true",
+            help="Mine hidden parameters on discovered endpoints")
+
+        scanner.add_argument("--max-rps", dest="maxRps", type=float,
+            help="Cap requests per second during the host-scan (e.g. 10)")
+
+        scanner.add_argument("--scan-report", dest="scanReport",
+            help="Path prefix for the host-scan report (.json/.md/.html)")
+
+        scanner.add_argument("--i-am-authorized", dest="iAmAuthorized", action="store_true",
+            help="Confirm authorization to allow '--host-scan' under '--batch'")
+
+        scanner.add_argument("--scan-subdomains", dest="scanSubdomains", action="store_true",
+            help="Passively enumerate + fold in live subdomains of the target")
+
+        scanner.add_argument("--max-subdomains", dest="maxSubdomains", type=int,
+            help="Maximum live subdomains to fold into a host-scan (default 25)")
+
+        scanner.add_argument("--flag-other", dest="flagOther", action="store_true",
+            help="Flag potential non-SQLi bugs (XSS/SSRF/LFI/redirect) seen while crawling")
+
+        scanner.add_argument("--no-flag-other", dest="noFlagOther", action="store_true",
+            help="Disable opportunistic non-SQLi flagging (on by default under --host-scan)")
+
+        scanner.add_argument("--verify-findings", dest="verifyFindings", type=int,
+            help="Re-verify each SQLi finding N times before reporting (cuts false positives)")
+
+        scanner.add_argument("--min-severity", dest="minSeverity",
+            help="Only report findings at or above this severity (Low/Medium/High/Critical)")
+
+        # Host-scan authenticated session
+        scanner.add_argument("--scan-login-url", dest="scanLoginUrl",
+            help="Login URL to POST credentials to before scanning")
+
+        scanner.add_argument("--scan-login-data", dest="scanLoginData",
+            help="Login POST body (e.g. \"user=admin&pass=x\")")
+
+        scanner.add_argument("--scan-login-req", dest="scanLoginReq",
+            help="File with a recorded HTTP login request to replay for a session")
+
+        scanner.add_argument("--login-check-url", dest="loginCheckUrl",
+            help="URL fetched to verify the authenticated session is valid")
+
+        scanner.add_argument("--logged-in-regexp", dest="loggedInRegexp",
+            help="Regexp whose presence marks a still-authenticated response")
+
+        scanner.add_argument("--reauth-interval", dest="reauthInterval", type=int,
+            help="Re-check/re-authenticate the session every N targets")
+
         # Non-SQL injection options
         nonsql = parser.add_argument_group("Non-SQL injection", "These options can be used to test for non-SQL injection types")
 

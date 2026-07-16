@@ -262,6 +262,28 @@ optDict = {
         "webRoot": "string",
     },
 
+    "Host scan": {
+        "hostScan": "boolean",
+        "scanSources": "string",
+        "scanScope": "string",
+        "paramMine": "boolean",
+        "maxRps": "float",
+        "scanReport": "string",
+        "iAmAuthorized": "boolean",
+        "scanSubdomains": "boolean",
+        "maxSubdomains": "integer",
+        "flagOther": "boolean",
+        "noFlagOther": "boolean",
+        "verifyFindings": "integer",
+        "minSeverity": "string",
+        "scanLoginUrl": "string",
+        "scanLoginData": "string",
+        "scanLoginReq": "string",
+        "loginCheckUrl": "string",
+        "loggedInRegexp": "string",
+        "reauthInterval": "integer",
+    },
+
     "Miscellaneous": {
         "alert": "string",
         "beep": "boolean",

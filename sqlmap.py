@@ -236,7 +236,12 @@ def main():
                                     if kb.targets:
                                         start()
                         else:
-                            start()
+                            try:
+                                start()
+                            finally:
+                                if conf.get("hostScan"):
+                                    from lib.scanner.report import writeReport
+                                    writeReport()
                     except Exception as ex:
                         os._exitcode = 1
 

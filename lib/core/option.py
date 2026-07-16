@@ -346,6 +346,13 @@ def _setRequestFromFile():
             errMsg += "does not contain a valid HTTP request"
             raise SqlmapDataException(errMsg)
 
+def _setHostScan():
+    if not conf.hostScan:
+        return
+
+    from lib.scanner.orchestrator import hostScan
+    hostScan()
+
 def _setCrawler():
     if not conf.crawlDepth:
         return
@@ -3118,6 +3125,7 @@ def init():
         _setBulkMultipleTargets()
         _setOpenApiTargets()
         _checkTor()
+        _setHostScan()
         _setCrawler()
         _findPageForms()
         _setDBMS()

@@ -374,6 +374,10 @@ def start():
     for targetUrl, targetMethod, targetData, targetCookie, targetHeaders in kb.targets:
         targetCount += 1
 
+        if conf.get("hostScan"):
+            from lib.scanner.auth import ensureSession
+            ensureSession(targetCount)
+
         try:
             if conf.checkInternet:
                 infoMsg = "checking for Internet connection"
@@ -738,12 +742,21 @@ def start():
                                 injectable = False
 
                                 if getattr(injection, "place", None) is not None:
-                                    if NOTE.FALSE_POSITIVE_OR_UNEXPLOITABLE in injection.notes:
+                                    reVerified = True
+                                    if conf.get("hostScan") and conf.get("verifyFindings"):
+                                        from lib.scanner.verify import reVerifyFinding
+                                        reVerified = reVerifyFinding(place, parameter, value, injection)
+
+                                    if NOTE.FALSE_POSITIVE_OR_UNEXPLOITABLE in injection.notes or not reVerified:
                                         kb.falsePositives.append(injection)
                                     else:
                                         injectable = True
 
                                         kb.injections.append(injection)
+
+                                        if conf.get("hostScan"):
+                                            from lib.scanner.report import recordFinding
+                                            recordFinding(conf.url, injection)
 
                                         if not kb.alerted:
                                             if conf.alert:
@@ -853,6 +866,17 @@ def start():
                 _saveToHashDB()
                 _showInjections()
                 _selectInjection()
+
+                # host-scan: capture EVERY injection point for this target into the report,
+                # including those RESUMED from the session/hashDB. Resumed points never enter the
+                # detection loop above (where findings are otherwise recorded), so without this a
+                # re-scan of a previously-tested host would report 0 findings. recordFinding()
+                # de-duplicates, so this is safe alongside the inline detection-time hook.
+                if conf.get("hostScan"):
+                    from lib.scanner.report import recordFinding
+                    for _injection in kb.injections:
+                        if getattr(_injection, "place", None) is not None:
+                            recordFinding(conf.url, _injection)
 
             if kb.injection.place is not None and kb.injection.parameter is not None:
                 if conf.multipleTargets:
