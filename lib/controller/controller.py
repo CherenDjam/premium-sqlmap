@@ -879,7 +879,10 @@ def start():
                             recordFinding(conf.url, _injection)
 
             if kb.injection.place is not None and kb.injection.parameter is not None:
-                if conf.multipleTargets:
+                if conf.get("detectOnly"):
+                    # host-scan detect-only: confirm the injection but never exploit/dump/read
+                    condition = False
+                elif conf.multipleTargets:
                     message = "do you want to exploit this SQL injection? [Y/n] "
                     condition = readInput(message, default='Y', boolean=True)
                 else:

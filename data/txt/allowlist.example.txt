@@ -1,0 +1,24 @@
+# Example host-scan allow-list for '--scan-allowlist'.
+#
+# One authorized target per line. Blank lines and lines starting with '#' are ignored.
+# When '--scan-allowlist' points at a file, the host-scan refuses to touch anything that
+# is not covered by one of the entries below. A missing or empty file aborts the scan
+# before the first request (fail-closed).
+#
+# Supported entry forms:
+
+# 1) Exact host - matches only this host.
+api.example.com
+
+# 2) Wildcard sub-domain - matches the domain itself and any sub-domain of it
+#    (e.g. example.com, www.example.com, a.b.example.com).
+*.example.com
+
+# 3) CIDR network - matches when the host is an IP literal inside the network.
+#    IPv4, IPv6 and bare single IPs are all accepted.
+10.0.0.0/8
+2001:db8::/32
+192.0.2.10
+
+# 4) Host with path prefix - matches the host only for URLs under the given path.
+example.com/app

@@ -114,6 +114,54 @@ reaches the report, dropping flaky findings that get submissions rejected. (`lib
 * `--scan-subdomains` (+ `--max-subdomains N`) — passively enumerate live subdomains (crt.sh + OTX
   passive DNS), resolve them, and fold each in as a new discovery seed. (`lib/scanner/subdomains.py`.)
 
+## Round 2 (cont.) — scale, reporting & CI
+
+### Fleet mode (many hosts in parallel)
+
+`sqlmaprecon.py` scans a whole scope by spawning bounded, isolated `--host-scan` worker processes and
+merging their reports into one ranked, de-duplicated view.
+
+```bash
+python sqlmaprecon.py --fleet-file scope.txt --fleet-workers 8 --output-dir out \
+    --fleet-report out/combined -- --max-rps 10 --scan-profile deep --detect-only
+```
+
+Everything after `--` is passed straight through to each host-scan. Per-host reports land under
+`out/<host>/report.*`; the merged report is `out/combined.{json,md,html}`.
+(`lib/scanner/fleet.py`, `lib/scanner/aggregate.py`.)
+
+### Continuous monitoring (diff + CI + alerts)
+
+* `--scan-diff PREV.json` — compare against a previous report; each finding is marked new / unchanged,
+  and fixed findings are listed. (`lib/scanner/diff.py`.)
+* `--scan-fail-on-new` — exit non-zero when a new injection appears since the baseline (CI gate).
+* `--scan-baseline FILE` (+ `--scan-new-only`) — persist a manifest of discovered endpoints; on the next
+  run only test endpoints not seen before (incremental sweeps). (`lib/scanner/manifest.py`.)
+* `--notify-slack/-discord/-telegram/-webhook URL` (+ `--notify-on new|all`) — push an alert when
+  findings land (default: only new ones). Also honors `SLACK_WEBHOOK_URL` etc. (`lib/scanner/integrations.py`.)
+
+### Output formats
+
+* `--scan-formats sarif,csv` — additionally emit SARIF 2.1.0 (GitHub code-scanning) and CSV, alongside
+  the default JSON/Markdown/HTML. (`lib/scanner/formats.py`.)
+
+### More detection & auth
+
+* `--oob-sqli` — out-of-band (OAST) SQLi confirmation via the bundled interactsh client, for fully-blind
+  cases time-based checks miss. Degrades to a no-op without pycryptodome / a reachable server.
+  (`lib/scanner/oobsqli.py`.)
+* `--scan-bearer TOKEN` / `--scan-header "Name: value"` — send a static `Authorization: Bearer` /
+  arbitrary header on every request (API-first targets).
+
+### Safety & UX
+
+* `--scan-allowlist FILE` — **fail-closed** authorized-targets allowlist (host / `*.wildcard` / CIDR /
+  `host/path`); a missing/empty file or an out-of-scope target aborts before any request.
+  (`lib/scanner/allowlist.py`, example: `data/txt/allowlist.example.txt`.)
+* `--detect-only` — confirm injections but never exploit, dump, or read data.
+* `--scan-profile quick|standard|deep` — apply a coherent tuning bundle, without overriding any option
+  you set explicitly. (`lib/scanner/profiles.py`.)
+
 ## Guardrails
 
 Because a host-scan is far more aggressive than a single `-u` run, three safeguards are

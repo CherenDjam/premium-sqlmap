@@ -21,6 +21,7 @@ from lib.core.data import kb
 from lib.core.data import logger
 from lib.core.common import getSafeExString
 from lib.core.datatype import OrderedSet
+from lib.core.exception import SqlmapUserQuitException
 from lib.core.settings import PARAMETER_SPLITTING_REGEX
 from lib.scanner import SCAN
 from lib.scanner import discovery
@@ -64,6 +65,27 @@ def _minePaths(target, paramUrls):
     return list(paths)[:MINE_ENDPOINT_CAP]
 
 
+def _applyAuthHeaders():
+    """Apply --scan-bearer / --scan-header onto conf.httpHeaders so every request carries them.
+    Runs during option setup, so these become the per-target initialHeaders in controller.start()."""
+
+    try:
+        headers = list(conf.httpHeaders or [])
+        if conf.get("scanBearer"):
+            token = conf.scanBearer.strip()
+            if not token.lower().startswith("bearer "):
+                token = "Bearer %s" % token
+            headers.append(("Authorization", token))
+            logger.info("host-scan: sending a static Authorization (bearer) header on every request")
+        if conf.get("scanHeader") and ':' in conf.scanHeader:
+            name, value = conf.scanHeader.split(':', 1)
+            headers.append((name.strip(), value.strip()))
+            logger.info("host-scan: sending extra header '%s' on every request" % name.strip())
+        conf.httpHeaders = headers
+    except Exception as ex:
+        logger.debug("host-scan: could not apply auth headers (%s)" % getSafeExString(ex))
+
+
 def hostScan():
     if not conf.get("hostScan"):
         return
@@ -72,6 +94,22 @@ def hostScan():
     if not target:
         logger.error("host-scan requires a target URL/host via '-u'")
         return
+
+    # apply a tuning profile first so its choices (sources, level/risk, depth) take effect
+    if conf.get("scanProfile"):
+        from lib.scanner.profiles import applyProfile
+        applyProfile(conf.scanProfile)
+
+    # fail-closed authorized-targets allowlist (aborts if the target is not explicitly authorized)
+    from lib.scanner.allowlist import enforce as _enforceAllowlist
+    try:
+        _enforceAllowlist(target)
+    except SqlmapUserQuitException as ex:
+        logger.critical(getSafeExString(ex))
+        raise
+
+    # static auth token/header sent on every request (Bearer/JWT, API key)
+    _applyAuthHeaders()
 
     SCAN["target"] = target
     SCAN["startTime"] = time.time()
@@ -191,6 +229,18 @@ def hostScan():
         SCAN["sources"]["param-mine"] = mined
 
     normalizeIntoTargets(paramUrls)
+
+    # incremental re-scan: keep only endpoints not present in the baseline manifest
+    if conf.get("scanNewOnly") and conf.get("scanBaseline"):
+        try:
+            from lib.scanner import manifest as _manifest
+            baseline = _manifest.loadManifest(conf.scanBaseline)
+            before = len(kb.targets)
+            kb.targets = OrderedSet(_manifest.filterNewTargets(list(kb.targets), baseline))
+            logger.info("host-scan: incremental mode kept %d of %d target(s) new since baseline" % (len(kb.targets), before))
+        except Exception as ex:
+            logger.warning("host-scan: incremental filter failed (%s)" % getSafeExString(ex))
+
     conf.multipleTargets = True
 
     # a host-scan wants EVERY injectable path, so don't let the engine stop testing a host
@@ -198,6 +248,34 @@ def hostScan():
     kb.skipVulnHost = False
 
     SCAN["targetsQueued"] = len(kb.targets)
+
+    # out-of-band (OAST) SQLi confirmation over discovered GET endpoints (opt-in via --oob-sqli)
+    if conf.get("oobSqli"):
+        try:
+            from lib.scanner import oobsqli
+            if oobsqli.available():
+                for hit in (oobsqli.testTargets(list(kb.targets), guard) or []):
+                    finding = {"url": hit.get("url"), "place": "GET", "parameter": hit.get("parameter"),
+                               "types": ["out-of-band"], "dbms": hit.get("dbms")}
+                    try:
+                        from lib.scanner import enrich
+                        finding = enrich.enrichFinding(finding, None)
+                    except Exception:
+                        pass
+                    SCAN["findings"].append(finding)
+                    logger.info("host-scan: OOB-confirmed SQLi on '%s' parameter '%s'" % (hit.get("url"), hit.get("parameter")))
+            else:
+                logger.warning("host-scan: '--oob-sqli' requested but OOB is unavailable (needs pycryptodome + a reachable interactsh server)")
+        except Exception as ex:
+            logger.warning("host-scan: OOB SQLi pass failed (%s)" % getSafeExString(ex))
+
+    # persist a manifest so future runs can '--scan-resume' / '--scan-new-only'
+    if conf.get("scanBaseline"):
+        try:
+            from lib.scanner import manifest as _manifest
+            _manifest.saveManifest(conf.scanBaseline, list(kb.targets), SCAN.get("findings"))
+        except Exception as ex:
+            logger.debug("host-scan: could not save manifest (%s)" % getSafeExString(ex))
 
     if not kb.targets:
         logger.warning("host-scan: no testable endpoints discovered on '%s'" % target)

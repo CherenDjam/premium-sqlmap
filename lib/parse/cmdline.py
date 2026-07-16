@@ -839,6 +839,60 @@ def cmdLineParser(argv=None):
         scanner.add_argument("--reauth-interval", dest="reauthInterval", type=int,
             help="Re-check/re-authenticate the session every N targets")
 
+        scanner.add_argument("--logged-out-regexp", dest="loggedOutRegexp",
+            help="Regexp marking a logged-out response (triggers re-auth)")
+
+        scanner.add_argument("--scan-bearer", dest="scanBearer",
+            help="Bearer/JWT token sent as Authorization on every request")
+
+        scanner.add_argument("--scan-header", dest="scanHeader",
+            help="Extra header \"Name: value\" sent on every request (e.g. API key)")
+
+        scanner.add_argument("--oob-sqli", dest="oobSqli", action="store_true",
+            help="Out-of-band (OAST) SQLi confirmation via the interactsh client")
+
+        scanner.add_argument("--scan-formats", dest="scanFormats",
+            help="Extra report formats: csv,sarif (always writes json,md,html)")
+
+        scanner.add_argument("--scan-diff", dest="scanDiff",
+            help="Previous report JSON to diff against (marks new/fixed/unchanged)")
+
+        scanner.add_argument("--scan-fail-on-new", dest="scanFailOnNew", action="store_true",
+            help="Exit non-zero if a NEW injection appears vs '--scan-diff' (CI gate)")
+
+        scanner.add_argument("--scan-resume", dest="scanResume", action="store_true",
+            help="Resume from a saved manifest, skipping re-discovery")
+
+        scanner.add_argument("--scan-new-only", dest="scanNewOnly", action="store_true",
+            help="Only test endpoints not present in the baseline manifest")
+
+        scanner.add_argument("--scan-baseline", dest="scanBaseline",
+            help="Manifest file for '--scan-resume'/'--scan-new-only'")
+
+        scanner.add_argument("--notify-slack", dest="notifySlack",
+            help="Slack incoming-webhook URL to alert on findings")
+
+        scanner.add_argument("--notify-discord", dest="notifyDiscord",
+            help="Discord webhook URL to alert on findings")
+
+        scanner.add_argument("--notify-telegram", dest="notifyTelegram",
+            help="Telegram \"botTOKEN:CHATID\" to alert on findings")
+
+        scanner.add_argument("--notify-webhook", dest="notifyWebhook",
+            help="Generic webhook URL (POSTed the full report JSON)")
+
+        scanner.add_argument("--notify-on", dest="notifyOn",
+            help="When to alert: \"new\" (default) or \"all\"")
+
+        scanner.add_argument("--scan-allowlist", dest="scanAllowlist",
+            help="Authorized-targets allowlist file (fail-closed)")
+
+        scanner.add_argument("--scan-profile", dest="scanProfile",
+            help="Tuning preset: quick, standard, or deep")
+
+        scanner.add_argument("--detect-only", dest="detectOnly", action="store_true",
+            help="Confirm injections but never exploit/dump")
+
         # Non-SQL injection options
         nonsql = parser.add_argument_group("Non-SQL injection", "These options can be used to test for non-SQL injection types")
 

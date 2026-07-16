@@ -259,6 +259,16 @@ def writeReport():
     report = _buildReport()
     base = _reportBasePath()
 
+    # cross-scan diff: annotate findings new/unchanged and compute fixed (for CI + alerts)
+    if conf.get("scanDiff"):
+        try:
+            from lib.scanner import diff
+            d = diff.diffFindings(report["findings"], conf.scanDiff)
+            report["diff"] = d.get("counts", {})
+            report["fixedFindings"] = d.get("fixed", [])
+        except Exception as ex:
+            logger.debug("host-scan: diff failed (%s)" % getSafeExString(ex))
+
     written = []
     try:
         directory = os.path.dirname(base)
@@ -270,6 +280,15 @@ def writeReport():
     except (IOError, OSError) as ex:
         logger.error("host-scan: could not write report ('%s')" % getSafeExString(ex))
 
+    # extra machine-readable formats (SARIF for GitHub code scanning, CSV for triage)
+    if conf.get("scanFormats"):
+        try:
+            from lib.scanner import formats
+            fmts = [_.strip().lower() for _ in conf.scanFormats.split(',') if _.strip()]
+            written.extend(formats.writeFormats(report, base, fmts) or [])
+        except Exception as ex:
+            logger.debug("host-scan: extra formats failed (%s)" % getSafeExString(ex))
+
     count = report["findingsCount"]
     logger.info("host-scan complete: tested %d endpoint(s), found %d SQL injection path(s)" % (
         report["discovery"]["targetsTested"], count))
@@ -278,5 +297,22 @@ def writeReport():
             f["url"], f["place"], f["parameter"], ", ".join(f["types"]) or "?", f.get("severity") or "?"))
     if report.get("otherFindingsCount"):
         logger.info("  %d other potential (unverified) finding(s) flagged - see report" % report["otherFindingsCount"])
+    if report.get("diff"):
+        logger.info("  diff vs previous scan: %d new, %d fixed, %d unchanged" % (
+            report["diff"].get("new", 0), report["diff"].get("fixed", 0), report["diff"].get("unchanged", 0)))
     for path in written:
         logger.info("host-scan report written to '%s'" % path)
+
+    # real-time alerts (Slack/Discord/Telegram/webhook) - no-op unless configured
+    try:
+        from lib.scanner import integrations
+        sent = integrations.notify(report)
+        if sent:
+            logger.info("host-scan: sent alert(s) to %s" % ", ".join(sent))
+    except Exception as ex:
+        logger.debug("host-scan: notification failed (%s)" % getSafeExString(ex))
+
+    # CI gate: exit non-zero when a NEW injection appeared vs '--scan-diff'
+    if conf.get("scanFailOnNew") and report.get("diff", {}).get("new"):
+        os._exitcode = 1
+        logger.warning("host-scan: %d new SQL injection path(s) since the baseline; failing (--scan-fail-on-new)" % report["diff"]["new"])
