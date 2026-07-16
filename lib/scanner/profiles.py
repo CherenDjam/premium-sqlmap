@@ -49,7 +49,6 @@ PROFILES = {
         "threads": 5,
         "paramMine": True,
         "scanSubdomains": True,
-        "flagOther": True,
     },
 }
 
@@ -83,6 +82,8 @@ def applyProfile(name):
         if not profile:
             logger.warning("unknown scan profile '%s' (choose from: %s)" % (name, ", ".join(sorted(PROFILES))))
             return
+
+        logger.info("host-scan: %s" % describe(key))
 
         filled = []
         for opt, value in profile.items():

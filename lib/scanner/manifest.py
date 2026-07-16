@@ -20,6 +20,16 @@ import json
 import os
 
 
+def _serializeTarget(target):
+    """Reduce a kb.targets tuple to a JSON-safe [url, method, data] triple (cookie/headers are
+    re-supplied from conf at load time)."""
+
+    try:
+        return [target[0], target[1], target[2]]
+    except Exception:
+        return [str(target), None, None]
+
+
 def targetKey(target):
     """
     Return a stable string key for a kb.targets tuple (url, method, data, cookie, headers).
@@ -55,7 +65,7 @@ def loadManifest(path):
     "seenTargets" and "findings" keys mapped to lists.
     """
 
-    manifest = {"seenTargets": [], "findings": []}
+    manifest = {"seenTargets": [], "findings": [], "targets": []}
 
     try:
         if path and os.path.isfile(path):
@@ -66,10 +76,36 @@ def loadManifest(path):
                     manifest["seenTargets"] = data["seenTargets"]
                 if isinstance(data.get("findings"), list):
                     manifest["findings"] = data["findings"]
+                if isinstance(data.get("targets"), list):
+                    manifest["targets"] = data["targets"]
     except Exception:
-        return {"seenTargets": [], "findings": []}
+        return {"seenTargets": [], "findings": [], "targets": []}
 
     return manifest
+
+
+def loadTargets(manifest):
+    """
+    Reconstruct kb.targets-style tuples from a manifest's stored "targets" (used by
+    --scan-resume to skip re-discovery). Cookie is re-supplied from conf; headers are dropped.
+    Returns [] on any error.
+    """
+
+    retVal = []
+    try:
+        from lib.core.data import conf
+        for item in (manifest or {}).get("targets", []) or []:
+            try:
+                url = item[0]
+                method = item[1] if len(item) > 1 else None
+                data = item[2] if len(item) > 2 else None
+                if url:
+                    retVal.append((url, method, data, conf.get("cookie"), None))
+            except Exception:
+                continue
+    except Exception:
+        return []
+    return retVal
 
 
 def saveManifest(path, targets, findings=None):
@@ -92,9 +128,30 @@ def saveManifest(path, targets, findings=None):
                 fingerprints = []
                 break
 
+        # accumulate with any existing manifest so repeated (incremental) sweeps build coverage
+        # across runs instead of overwriting the prior baseline
+        existing = loadManifest(path)
+
+        seen = list(existing.get("seenTargets", []))
+        seenSet = set(seen)
+        for t in (targets or []):
+            key = targetKey(t)
+            if key not in seenSet:
+                seenSet.add(key)
+                seen.append(key)
+
+        mergedTargets = list(existing.get("targets", []))
+        urls = set(item[0] for item in mergedTargets if item)
+        for t in (targets or []):
+            item = _serializeTarget(t)
+            if item and item[0] and item[0] not in urls:
+                urls.add(item[0])
+                mergedTargets.append(item)
+
         payload = {
-            "seenTargets": [targetKey(t) for t in (targets or [])],
-            "findings": fingerprints,
+            "seenTargets": seen,
+            "findings": fingerprints or existing.get("findings", []),
+            "targets": mergedTargets,
         }
 
         directory = os.path.dirname(path)
@@ -122,31 +179,3 @@ def filterNewTargets(targets, manifest):
         return [t for t in (targets or []) if targetKey(t) not in seen]
     except Exception:
         return list(targets or [])
-
-
-def mergeSeen(manifest, targets):
-    """
-    Return `manifest` with its "seenTargets" extended by the keys of `targets` (de-duplicated,
-    original order preserved). The manifest is guaranteed to keep list-typed "seenTargets" and
-    "findings" keys.
-    """
-
-    manifest = manifest if isinstance(manifest, dict) else {}
-    try:
-        seen = list(manifest.get("seenTargets", []) or [])
-        existing = set(seen)
-        for t in (targets or []):
-            key = targetKey(t)
-            if key not in existing:
-                existing.add(key)
-                seen.append(key)
-        manifest["seenTargets"] = seen
-        if not isinstance(manifest.get("findings"), list):
-            manifest["findings"] = []
-    except Exception:
-        if not isinstance(manifest.get("seenTargets"), list):
-            manifest["seenTargets"] = []
-        if not isinstance(manifest.get("findings"), list):
-            manifest["findings"] = []
-
-    return manifest

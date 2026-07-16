@@ -73,10 +73,11 @@ def severityFor(finding):
 
     hasStrong = any(_ in _STRONG_TYPES for _ in lowered)
 
-    if hasStrong or not lowered:
-        return ("High", SQLI_VECTOR, SQLI_SCORE)
+    # in-band (error/UNION/stacked/inline) = full data extraction -> Critical; blind-only or
+    # unknown techniques rate High. This keeps '--min-severity critical' meaningful.
+    if hasStrong:
+        return ("Critical", SQLI_VECTOR, SQLI_SCORE)
 
-    # only blind (time-based / boolean-based) techniques were confirmed
     return ("High", SQLI_BLIND_VECTOR, SQLI_BLIND_SCORE)
 
 

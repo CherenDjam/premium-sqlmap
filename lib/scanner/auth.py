@@ -154,6 +154,15 @@ def verifySession():
         if page is None and code is None:
             return False
 
+        # explicit logged-out signature wins: if it matches, the session has lapsed
+        loggedOut = conf.get("loggedOutRegexp")
+        if loggedOut and isinstance(page, six.text_type):
+            try:
+                if re.search(loggedOut, page, re.I):
+                    return False
+            except Exception as ex:
+                logger.debug("host-scan: invalid logged-out regexp '%s' (%s)" % (loggedOut, getSafeExString(ex)))
+
         regexp = conf.get("loggedInRegexp")
         if regexp:
             try:

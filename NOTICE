@@ -1,0 +1,29 @@
+NOTICE - sqlmap-hostscan
+========================
+
+This product is a fork (derivative work) of sqlmap.
+
+  sqlmap - https://sqlmap.org
+  Copyright (c) 2006-2026 Bernardo Damele Assumpcao Guimaraes, Miroslav Stampar
+  Licensed under the GNU General Public License, version 2 (see the file LICENSE).
+
+The original sqlmap detection and exploitation engine is used UNMODIFIED. This fork
+adds a whole-host SQL injection discovery and orchestration layer on top of it.
+
+Modifications in this fork (2026), per GPLv2 section 2(a):
+---------------------------------------------------------
+  * Added package: lib/scanner/  - host-scan discovery (crawler + JS/robots/sitemap/
+    archives/OpenAPI/GraphQL/.well-known/source-maps/subdomains), Arjun-style hidden-
+    parameter mining (GET/POST/JSON/headers), authenticated + per-role scanning,
+    CVSS-enriched/submittable findings, SARIF/CSV/Markdown/HTML reporting, cross-scan
+    diff + CI gate, webhook alerts, OAST-for-SQLi, REST path-params, headless render,
+    second-order mode, and fail-closed guardrails.
+  * Added root entry point: sqlmaprecon.py  - parallel multi-host "fleet" scanner.
+  * Added tests: tests/test_scanner.py.
+  * Modified upstream files with thin integration hooks (host-scan is additive and
+    off by default): sqlmap.py, lib/parse/cmdline.py, lib/core/optiondict.py,
+    lib/core/option.py, lib/core/settings.py, lib/controller/controller.py.
+
+All added and modified files remain licensed under the GPLv2. No claim of original
+authorship over sqlmap is made. Credit to the original authors is retained in
+README.md, doc/THANKS.md, doc/AUTHORS, and every source-file copyright header.

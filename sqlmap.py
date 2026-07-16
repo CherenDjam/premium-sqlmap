@@ -234,7 +234,29 @@ def main():
                                         raise
                                 else:
                                     if kb.targets:
-                                        start()
+                                        try:
+                                            start()
+                                        finally:
+                                            if conf.get("hostScan"):
+                                                from lib.scanner.report import writeReport
+                                                writeReport()
+                        elif conf.get("hostScan") and conf.get("scanRoles"):
+                            from lib.scanner import roles
+                            _roleList = roles.loadRoles(conf.scanRoles)
+                            if _roleList:
+                                logger.info("host-scan: running %d role(s) as isolated scans" % len(_roleList))
+                                _passthrough = []
+                                for _opt, _flag in (("maxRps", "--max-rps"), ("technique", "--technique"), ("dbms", "--dbms"), ("scanSources", "--scan-sources"), ("level", "--level"), ("risk", "--risk")):
+                                    _v = conf.get(_opt)
+                                    if _v:
+                                        _passthrough += [_flag, str(_v)]
+                                for _opt, _flag in (("paramMine", "--param-mine"), ("detectOnly", "--detect-only")):
+                                    if conf.get(_opt):
+                                        _passthrough.append(_flag)
+                                _result = roles.runRoles(conf.url, _roleList, extraArgs=_passthrough)
+                                roles.writeRoleReport(_result, conf.get("scanReport") or "host-scan-roles")
+                            else:
+                                logger.error("host-scan: no roles loaded from '%s'" % conf.scanRoles)
                         else:
                             try:
                                 start()

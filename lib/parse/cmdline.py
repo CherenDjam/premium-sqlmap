@@ -808,11 +808,8 @@ def cmdLineParser(argv=None):
         scanner.add_argument("--max-subdomains", dest="maxSubdomains", type=int,
             help="Maximum live subdomains to fold into a host-scan (default 25)")
 
-        scanner.add_argument("--flag-other", dest="flagOther", action="store_true",
-            help="Flag potential non-SQLi bugs (XSS/SSRF/LFI/redirect) seen while crawling")
-
         scanner.add_argument("--no-flag-other", dest="noFlagOther", action="store_true",
-            help="Disable opportunistic non-SQLi flagging (on by default under --host-scan)")
+            help="Disable opportunistic non-SQLi flagging (XSS/SSRF/LFI/redirect; on by default)")
 
         scanner.add_argument("--verify-findings", dest="verifyFindings", type=int,
             help="Re-verify each SQLi finding N times before reporting (cuts false positives)")
@@ -892,6 +889,21 @@ def cmdLineParser(argv=None):
 
         scanner.add_argument("--detect-only", dest="detectOnly", action="store_true",
             help="Confirm injections but never exploit/dump")
+
+        scanner.add_argument("--mine-places", dest="minePlaces",
+            help="Where to mine hidden params: get,post,json,headers (default get,post)")
+
+        scanner.add_argument("--scan-path-params", dest="scanPathParams", action="store_true",
+            help="Test REST path parameters (e.g. /users/{id})")
+
+        scanner.add_argument("--scan-render", dest="scanRender", action="store_true",
+            help="Render JS-heavy pages with a headless browser (optional; degrades if absent)")
+
+        scanner.add_argument("--second-order-auto", dest="secondOrderAuto", action="store_true",
+            help="Auto-pick an observe URL for stored/second-order SQLi testing")
+
+        scanner.add_argument("--scan-roles", dest="scanRoles",
+            help="Roles file: scan the target as each identity (per-role, isolated)")
 
         # Non-SQL injection options
         nonsql = parser.add_argument_group("Non-SQL injection", "These options can be used to test for non-SQL injection types")

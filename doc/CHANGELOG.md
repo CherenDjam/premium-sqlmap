@@ -1,3 +1,28 @@
+# sqlmap-hostscan fork 1.0 (2026-07-16)
+
+Fork of sqlmapproject/sqlmap adding a whole-host SQL injection discovery layer (`--host-scan`). See
+[doc/host-scan.md](host-scan.md) for full usage.
+
+* **Discovery:** enhanced crawler (JavaScript endpoints, robots, sitemap), Wayback + urlscan/CommonCrawl/OTX
+  archive feeds, OpenAPI/Swagger auto-probe, GraphQL introspection, `.well-known`/source-map mining, and
+  passive subdomain enumeration.
+* **Hidden-parameter mining** (Arjun-style) across GET / POST / JSON body / headers.
+* **Authenticated scanning** (form login or recorded request) with session-expiry re-auth and Bearer/JWT +
+  API-key header injection; per-role (multi-identity) scanning.
+* **Detection add-ons:** out-of-band (OAST) SQLi confirmation, REST path-parameter testing, second-order mode,
+  and opportunistic XSS/SSRF/LFI/redirect flagging.
+* **Findings:** severity + CVSS, ready-to-run `curl` repro, remediation, and N-pass false-positive
+  re-verification.
+* **Reporting:** JSON / Markdown / HTML / SARIF / CSV; cross-scan diff (new/fixed) with `--scan-fail-on-new`
+  CI gate; Slack/Discord/Telegram/webhook alerts.
+* **Scale:** parallel multi-host fleet mode (`sqlmaprecon.py`) with an aggregate report; resumable and
+  incremental scans.
+* **Safety:** authorization gate, fail-closed target allow-list, scope locking, rate limiting, `--detect-only`.
+* Added `tests/test_scanner.py`; host-scan is additive and off by default, so standard sqlmap behavior is
+  unchanged.
+
+---
+
 # Version 1.10 (2026-01-01)
 
 * [View changes](https://github.com/sqlmapproject/sqlmap/compare/1.9...1.10)

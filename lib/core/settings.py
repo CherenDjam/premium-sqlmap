@@ -28,11 +28,21 @@ DESCRIPTION = "automatic SQL injection and database takeover tool"
 SITE = "https://sqlmap.org"
 DEFAULT_USER_AGENT = "%s (%s)" % (VERSION_STRING, SITE)
 DEV_EMAIL_ADDRESS = "dev@sqlmap.org"
-ISSUES_PAGE = "https://github.com/sqlmapproject/sqlmap/issues/new"
-GIT_REPOSITORY = "https://github.com/sqlmapproject/sqlmap.git"
-GIT_PAGE = "https://github.com/sqlmapproject/sqlmap"
-WIKI_PAGE = "https://github.com/sqlmapproject/sqlmap/wiki/"
-ZIPBALL_PAGE = "https://github.com/sqlmapproject/sqlmap/zipball/master"
+
+# --- host-scan fork identity ------------------------------------------------------------------
+# This is a GPLv2 fork of sqlmapproject/sqlmap (see LICENSE / NOTICE / README). VERSION above is
+# left numerically pristine (nothing parses FORK); the fork tag is shown in the banner/--version and
+# used to route crash reports + '--update' at the fork rather than the upstream tracker.
+# NOTE: set FORK_REPO to your fork's GitHub URL before publishing.
+FORK = "hostscan-1.0"
+FORK_NAME = "sqlmap-hostscan"
+FORK_REPO = "https://github.com/YOUR-USERNAME/sqlmap-hostscan"
+
+ISSUES_PAGE = "%s/issues/new" % FORK_REPO
+GIT_REPOSITORY = "%s.git" % FORK_REPO
+GIT_PAGE = FORK_REPO
+WIKI_PAGE = "%s/blob/master/doc/host-scan.md" % FORK_REPO
+ZIPBALL_PAGE = "%s/zipball/master" % FORK_REPO
 
 # colorful banner
 BANNER = """\033[01;33m\
@@ -42,7 +52,7 @@ BANNER = """\033[01;33m\
 |_ -| . [.]     | .'| . |
 |___|_  [.]_|_|_|__,|  _|
       |_|V...       |_|   \033[0m\033[4;37m%s\033[0m\n
-""" % (TYPE_COLORS.get(TYPE, 31), VERSION_STRING.split('/')[-1], SITE)
+""" % (TYPE_COLORS.get(TYPE, 31), "%s \033[01;37m|\033[01;32m %s" % (VERSION_STRING.split('/')[-1], FORK), FORK_NAME)
 
 # Minimum distance of ratio from kb.matchRatio to result in True
 DIFF_TOLERANCE = 0.05
@@ -460,6 +470,9 @@ BASIC_HELP_ITEMS = (
     "tor",
     "sqlmapShell",
     "wizard",
+    "hostScan",
+    "iAmAuthorized",
+    "scanReport",
 )
 
 # Tags used for value replacements inside shell scripts

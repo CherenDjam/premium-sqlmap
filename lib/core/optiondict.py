@@ -272,7 +272,6 @@ optDict = {
         "iAmAuthorized": "boolean",
         "scanSubdomains": "boolean",
         "maxSubdomains": "integer",
-        "flagOther": "boolean",
         "noFlagOther": "boolean",
         "verifyFindings": "integer",
         "minSeverity": "string",
@@ -300,6 +299,11 @@ optDict = {
         "scanAllowlist": "string",
         "scanProfile": "string",
         "detectOnly": "boolean",
+        "minePlaces": "string",
+        "scanPathParams": "boolean",
+        "scanRender": "boolean",
+        "secondOrderAuto": "boolean",
+        "scanRoles": "string",
     },
 
     "Miscellaneous": {

@@ -16,7 +16,6 @@ can gate CI (e.g. fail when "new" is non-empty).
 
 import hashlib
 import json
-import re
 
 from lib.core.data import logger
 from thirdparty.six.moves import urllib as _urllib

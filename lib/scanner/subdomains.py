@@ -218,7 +218,7 @@ def _priority(name):
     return (0 if interesting else 1, name)
 
 
-def enumerate(target, guard=None, maxSubs=25):
+def enumerateSubdomains(target, guard=None, maxSubs=25):
     """
     Full passive sub-domain enumeration for `target`: derive the apex, gather candidate names,
     order the interesting ones first, keep the ones that resolve, and return up to `maxSubs`

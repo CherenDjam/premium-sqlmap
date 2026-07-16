@@ -13,6 +13,7 @@ entirely to the normal controller.start() loop that runs afterwards, so discover
 are tested with the same (advanced) techniques as a hand-specified '-u' target.
 """
 
+import json as _json
 import re
 import time
 
@@ -32,7 +33,7 @@ from lib.scanner.scope import applyRateLimit
 from lib.scanner.scope import confirmAuthorization
 from thirdparty.six.moves import urllib as _urllib
 
-DEFAULT_SOURCES = ("crawl", "robots", "sitemap", "archive", "openapi", "graphql", "feeds")
+DEFAULT_SOURCES = ("crawl", "robots", "sitemap", "archive", "openapi", "graphql", "feeds", "wellknown", "sourcemaps")
 MINE_ENDPOINT_CAP = 20            # distinct paths to run hidden-parameter mining against
 
 
@@ -87,9 +88,21 @@ def _applyAuthHeaders():
 
 
 def hostScan():
+    """Guarded entry point. Runs the discovery pipeline; on an unexpected error it aborts the
+    scan cleanly (rather than crashing option setup), while intentional authorization/allowlist
+    quits (SqlmapUserQuitException) still propagate."""
+
     if not conf.get("hostScan"):
         return
+    try:
+        _runHostScan()
+    except SqlmapUserQuitException:
+        raise
+    except Exception as ex:
+        logger.error("host-scan: aborting (%s)" % getSafeExString(ex))
 
+
+def _runHostScan():
     target = _normalizeTarget(conf.url)
     if not target:
         logger.error("host-scan requires a target URL/host via '-u'")
@@ -110,6 +123,11 @@ def hostScan():
 
     # static auth token/header sent on every request (Bearer/JWT, API key)
     _applyAuthHeaders()
+
+    # --scan-roles is driven by isolated per-role subprocess scans (dispatched from sqlmap.py),
+    # so the in-process discovery/detection pass is skipped here
+    if conf.get("scanRoles"):
+        return
 
     SCAN["target"] = target
     SCAN["startTime"] = time.time()
@@ -145,6 +163,20 @@ def hostScan():
             except Exception as ex:
                 logger.debug("host-scan: could not pin session cookie(s) (%s)" % getSafeExString(ex))
 
+    # --scan-resume: reload the previous run's discovered targets and skip re-discovery
+    if conf.get("scanResume") and conf.get("scanBaseline"):
+        from lib.scanner import manifest as _manifest
+        resumed = _manifest.loadTargets(_manifest.loadManifest(conf.scanBaseline))
+        if resumed:
+            for t in resumed:
+                kb.targets.add(t)
+            conf.multipleTargets = True
+            kb.skipVulnHost = False
+            SCAN["targetsQueued"] = len(kb.targets)
+            logger.info("host-scan: resumed %d target(s) from '%s' (discovery skipped)" % (len(kb.targets), conf.scanBaseline))
+            return
+        logger.warning("host-scan: '--scan-resume' found no saved targets in '%s'; running full discovery" % conf.scanBaseline)
+
     sources = _enabledSources()
     paramUrls = OrderedSet()
 
@@ -168,7 +200,7 @@ def hostScan():
     if conf.get("scanSubdomains"):
         try:
             from lib.scanner import subdomains as _subs
-            live = _subs.enumerate(target, guard, conf.get("maxSubdomains") or 25)
+            live = _subs.enumerateSubdomains(target, guard, conf.get("maxSubdomains") or 25)
             SCAN["sources"]["subdomains"] = len(live)
             for host in live:
                 seeds.append("http://%s/" % host)
@@ -186,6 +218,23 @@ def hostScan():
         _run("robots", discovery.parseRobots, seed, guard)
         _run("sitemap", discovery.discoverSitemap, seed, guard)
         _run("archive", discovery.mineArchives, seed, guard)
+        _run("wellknown", discovery.probeWellKnown, seed, guard)
+        _run("sourcemaps", discovery.mineSourceMaps, seed, guard)
+
+        # optional headless-browser render for JS-heavy SPAs (degrades cleanly when absent)
+        if conf.get("scanRender"):
+            try:
+                from lib.scanner import renderer
+                if renderer.available():
+                    before = len(paramUrls)
+                    for url in renderer.renderEndpoints(seed, guard):
+                        if guard.inScope(url):
+                            paramUrls.add(url)
+                    SCAN["sources"]["render"] = SCAN["sources"].get("render", 0) + (len(paramUrls) - before)
+                else:
+                    SCAN["notes"].append("--scan-render requested but no headless browser is installed (pip install playwright && playwright install chromium)")
+            except Exception as ex:
+                logger.warning("host-scan: headless render failed (%s)" % getSafeExString(ex))
 
         if "openapi" in sources:
             try:
@@ -204,7 +253,7 @@ def hostScan():
             except Exception as ex:
                 logger.warning("host-scan: GraphQL introspection failed (%s)" % getSafeExString(ex))
 
-    # passive external URL feeds (once, for the whole apex — not per subdomain seed)
+    # passive external URL feeds (once, for the whole apex - not per subdomain seed)
     if "feeds" in sources:
         try:
             from lib.scanner import feeds as _feeds
@@ -212,21 +261,47 @@ def hostScan():
         except Exception as ex:
             logger.warning("host-scan: feeds failed (%s)" % getSafeExString(ex))
 
-    # hidden-parameter mining (opt-in via --param-mine): attach discovered names as targets
+    # hidden-parameter mining (opt-in via --param-mine): attach discovered names as targets.
+    # --mine-places controls which vectors are mined (get, post, json, headers).
     if conf.get("paramMine"):
+        from lib.scanner.paramminer import minePlacesList
+        places = minePlacesList()
         mined = 0
         for endpoint in _minePaths(target, paramUrls):
-            try:
-                names = mineParams(endpoint, guard)
-            except Exception as ex:
-                logger.debug("host-scan: mining failed on '%s' (%s)" % (endpoint, getSafeExString(ex)))
-                names = []
-            if names:
-                SCAN["minedParams"][endpoint] = names
-                query = _urllib.parse.urlencode([(n, "1") for n in names])
-                paramUrls.add("%s?%s" % (endpoint, query))
+            for place in places:
+                try:
+                    names = mineParams(endpoint, guard, method=place)
+                except Exception as ex:
+                    logger.debug("host-scan: mining failed on '%s' (%s)" % (endpoint, getSafeExString(ex)))
+                    names = []
+                if not names:
+                    continue
                 mined += len(names)
+                SCAN["minedParams"].setdefault(endpoint, []).extend("%s:%s" % (place.lower(), n) for n in names)
+                if place == "GET":
+                    query = _urllib.parse.urlencode([(n, "1") for n in names])
+                    paramUrls.add("%s?%s" % (endpoint, query))
+                elif place == "POST":
+                    kb.targets.add((endpoint, "POST", _urllib.parse.urlencode([(n, "1") for n in names]), conf.cookie, None))
+                elif place == "JSON":
+                    body = _json.dumps(dict((n, "1") for n in names))
+                    kb.targets.add((endpoint, "POST", body, conf.cookie, ("Content-Type: application/json",)))
+                elif place == "HEADER":
+                    SCAN["notes"].append("mined hidden header param(s) on %s: %s (retest with '--headers'/'--level 5')" % (endpoint, ", ".join(names)))
         SCAN["sources"]["param-mine"] = mined
+
+    # REST path-parameter targets (e.g. /news/42 -> /news/42*), derived from crawled URLs
+    if conf.get("scanPathParams"):
+        try:
+            from lib.scanner import pathparams
+            crawled = list(SCAN.get("crawledUrls") or []) + list(paramUrls)
+            ppTargets = pathparams.derivePathParamTargets(crawled, guard)
+            for t in ppTargets:
+                kb.targets.add(t)
+            if ppTargets:
+                SCAN["sources"]["path-params"] = len(ppTargets)
+        except Exception as ex:
+            logger.warning("host-scan: path-parameter derivation failed (%s)" % getSafeExString(ex))
 
     normalizeIntoTargets(paramUrls)
 
@@ -248,6 +323,22 @@ def hostScan():
     kb.skipVulnHost = False
 
     SCAN["targetsQueued"] = len(kb.targets)
+
+    # second-order (stored) SQLi: auto-pick an observe URL so the engine's existing second-order
+    # inference (conf.secondUrl) runs without the user hand-picking it. NOTE: the engine's
+    # observe-URL is global, so enabling it turns the whole run into a STORED/second-order sweep -
+    # first-order (direct-response) findings are not collected. It is opt-in for exactly that reason.
+    if conf.get("secondOrderAuto") and not conf.get("secondUrl") and not conf.get("secondReq"):
+        try:
+            from lib.scanner import secondorder
+            observe = secondorder.pickObserveUrl(list(kb.targets), target)
+            if observe:
+                conf.secondUrl = observe
+                logger.warning("host-scan: '--second-order-auto' enabled STORED/second-order mode - "
+                               "detection now observes '%s' for injection effects, so first-order findings "
+                               "are NOT collected this run. Run it separately from a normal scan." % observe)
+        except Exception as ex:
+            logger.debug("host-scan: second-order auto-pick failed (%s)" % getSafeExString(ex))
 
     # out-of-band (OAST) SQLi confirmation over discovered GET endpoints (opt-in via --oob-sqli)
     if conf.get("oobSqli"):

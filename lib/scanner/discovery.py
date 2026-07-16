@@ -176,6 +176,15 @@ def crawlSite(target, guard, maxPages=200, depth=None):
         frontier = nextFrontier
 
     logger.info("host-scan: crawl visited %d page(s), found %d parametrized URL(s)" % (fetched, len(paramUrls)))
+
+    # remember every in-scope page we saw (parametrized or not) so the path-parameter pass
+    # (--scan-path-params) can look for id-like path segments on otherwise param-less URLs
+    try:
+        from lib.scanner import SCAN
+        SCAN.setdefault("crawledUrls", set()).update(visited)
+    except Exception:
+        pass
+
     return paramUrls
 
 
@@ -330,4 +339,82 @@ def graphqlIntrospect(target, guard):
             retVal.add(url)
             logger.info("host-scan: GraphQL endpoint detected at '%s'" % url)
 
+    return retVal
+
+
+# common /.well-known and API-doc UI locations worth probing for extra endpoints
+WELLKNOWN_PROBE_PATHS = (
+    "/.well-known/security.txt", "/.well-known/openid-configuration",
+    "/.well-known/assetlinks.json", "/.well-known/apple-app-site-association",
+    "/swagger-ui.html", "/swagger/index.html", "/api-docs", "/graphql/console",
+    "/graphiql", "/playground",
+)
+
+
+def probeWellKnown(target, guard):
+    """Probe common /.well-known and API-doc UI locations; harvest any in-scope parametrized
+    URLs referenced in their bodies. Best-effort, in-scope only."""
+
+    retVal = OrderedSet()
+    for path in WELLKNOWN_PROBE_PATHS:
+        url = _urllib.parse.urljoin(target, path)
+        if not guard.inScope(url):
+            continue
+        content, code = _get(url)
+        if not content or (code and code >= 400):
+            continue
+        _, params = extractEndpoints(content, url)
+        for p in params:
+            if guard.inScope(p):
+                retVal.add(p)
+    if retVal:
+        logger.info("host-scan: .well-known/API-doc probing yielded %d parametrized URL(s)" % len(retVal))
+    return retVal
+
+
+# JavaScript source maps often expose original source with hard-coded API endpoints
+_SOURCEMAP_REF_REGEX = r"(?i)//[#@]\s*sourceMappingURL=([^\s'\"]+\.map)"
+
+
+def mineSourceMaps(target, guard):
+    """Fetch linked .js files, follow their sourceMappingURL to the .map, and extract any
+    in-scope parametrized endpoints embedded in the original sources. Bounded + best-effort."""
+
+    retVal = OrderedSet()
+    content, code = _get(target)
+    if not content:
+        return retVal
+
+    jsUrls = OrderedSet()
+    for m in re.finditer(r"""(?i)<script[^>]+src=["']([^"']+\.js[^"']*)""", content):
+        abs_ = _absolutize(target, m.group(1))
+        if abs_ and guard.inScope(abs_):
+            jsUrls.add(abs_)
+
+    fetched = 0
+    for jsUrl in jsUrls:
+        if fetched >= 20:
+            break
+        js, jcode = _get(jsUrl)
+        fetched += 1
+        if not js:
+            continue
+        mapUrl = None
+        mref = re.search(_SOURCEMAP_REF_REGEX, js)
+        if mref:
+            mapUrl = _absolutize(jsUrl, mref.group(1))
+        elif not jsUrl.endswith(".map"):
+            mapUrl = jsUrl.split('?', 1)[0] + ".map"
+        if not mapUrl or not guard.inScope(mapUrl):
+            continue
+        mapContent, mcode = _get(mapUrl)
+        if not mapContent:
+            continue
+        _, params = extractEndpoints(mapContent, target)
+        for p in params:
+            if guard.inScope(p):
+                retVal.add(p)
+
+    if retVal:
+        logger.info("host-scan: source-map mining yielded %d parametrized URL(s)" % len(retVal))
     return retVal

@@ -1,81 +1,89 @@
-# sqlmap ![](https://raw.githubusercontent.com/sqlmapproject/sqlmap/refs/heads/gh-pages/favicon-32.png)
+# sqlmap-hostscan ![](https://raw.githubusercontent.com/sqlmapproject/sqlmap/refs/heads/gh-pages/favicon-32.png)
 
-[![.github/workflows/tests.yml](https://github.com/sqlmapproject/sqlmap/actions/workflows/tests.yml/badge.svg)](https://github.com/sqlmapproject/sqlmap/actions/workflows/tests.yml) [![Python 2.7|3.x](https://img.shields.io/badge/python-2.7|3.x-yellow.svg)](https://www.python.org/) [![License](https://img.shields.io/badge/license-GPLv2-red.svg)](https://raw.githubusercontent.com/sqlmapproject/sqlmap/master/LICENSE) [![x](https://img.shields.io/badge/x-@sqlmap-blue.svg)](https://x.com/sqlmap)
+[![Python 2.7|3.x](https://img.shields.io/badge/python-2.7|3.x-yellow.svg)](https://www.python.org/) [![License](https://img.shields.io/badge/license-GPLv2-red.svg)](./LICENSE) [![fork of sqlmap](https://img.shields.io/badge/fork%20of-sqlmapproject%2Fsqlmap-blue.svg)](https://github.com/sqlmapproject/sqlmap)
 
-sqlmap is an open source penetration testing tool that automates the process of detecting and exploiting SQL injection flaws and taking over of database servers. It comes with a powerful detection engine, many niche features for the ultimate penetration tester, and a broad range of switches including database fingerprinting, over data fetching from the database, accessing the underlying file system, and executing commands on the operating system via out-of-band connections.
+**A whole-host SQL injection discovery layer built on top of [sqlmap](https://github.com/sqlmapproject/sqlmap).**
 
-Screenshots
+> **This is a fork.** sqlmap is the work of the sqlmap project — © 2006-2026 Bernardo Damele Assumpcao Guimaraes
+> and Miroslav Stampar — and is distributed under the GPLv2. This repository is a *derivative work*: it keeps
+> sqlmap's detection/exploitation engine unchanged and adds a **host-scan** layer (`lib/scanner/`) on top. All
+> upstream copyright, `LICENSE`, and credit files are preserved; no claim of original authorship over sqlmap is
+> made. See [`NOTICE`](./NOTICE). If you want the original tool, get it at
+> [sqlmapproject/sqlmap](https://github.com/sqlmapproject/sqlmap).
+
+Vanilla sqlmap tests a URL/parameter **you already know is there**. `sqlmap-hostscan` points at a whole host,
+**discovers** the injectable surface for you, tests every candidate with sqlmap's engine, and hands you one
+consolidated, submittable report — with guardrails so it stays authorized-use only.
+
+    python sqlmap.py --host-scan -u "http://target/" --batch --i-am-authorized --param-mine --scan-report ./report
+
+What it adds
 ----
 
-![Screenshot](https://raw.github.com/wiki/sqlmapproject/sqlmap/images/sqlmap_screenshot.png)
-
-You can visit the [collection of screenshots](https://github.com/sqlmapproject/sqlmap/wiki/Screenshots) demonstrating some of the features on the wiki.
+| Area | Capabilities |
+|------|--------------|
+| **Discovery** | Crawler with JavaScript endpoint extraction, `robots.txt`, `sitemap.xml`, Wayback + urlscan/CommonCrawl/OTX archives, OpenAPI/Swagger auto-probe, GraphQL introspection, `.well-known`/source-map mining, and passive subdomain enumeration |
+| **Hidden params** | Arjun-style hidden-parameter mining across GET / POST / JSON body / headers |
+| **Auth** | Log in once (form or recorded request) and reuse the session across the whole scan; session-expiry re-auth; Bearer/JWT + API-key headers |
+| **Detection** | Rides sqlmap's engine (Boolean/Error/UNION/Stacked/Time); optional out-of-band (OAST) confirmation; REST path-parameter (`/users/{id}`) testing; auto second-order mode |
+| **Findings** | Severity + CVSS, a ready-to-run `curl` repro, remediation; opportunistic XSS/SSRF/LFI/redirect flags; N-pass false-positive re-verification |
+| **Reporting** | JSON / Markdown / HTML / **SARIF** / CSV; cross-scan **diff** (new/fixed) + `--scan-fail-on-new` CI gate; Slack/Discord/Telegram/webhook alerts |
+| **Scale** | Parallel multi-host **fleet** mode (`sqlmaprecon.py`) with an aggregate report; resumable + incremental scans |
+| **Safety** | Authorization gate, fail-closed target allow-list, scope locking, rate limiting (`--max-rps`), and a no-exploit `--detect-only` mode |
 
 Installation
 ----
 
-You can download the latest tarball by clicking [here](https://github.com/sqlmapproject/sqlmap/tarball/master) or latest zipball by clicking [here](https://github.com/sqlmapproject/sqlmap/zipball/master).
+Preferably clone the repository:
 
-Preferably, you can download sqlmap by cloning the [Git](https://github.com/sqlmapproject/sqlmap) repository:
+    git clone --depth 1 <this-fork-url> sqlmap-hostscan
 
-    git clone --depth 1 https://github.com/sqlmapproject/sqlmap.git sqlmap-dev
-
-sqlmap works out of the box with [Python](https://www.python.org/download/) version **2.7** and **3.x** on any platform.
+Works out of the box with [Python](https://www.python.org/download/) **2.7** and **3.x** on any platform, with
+no required third-party packages (optional features soft-degrade when their libraries are absent).
 
 Usage
 ----
 
-To get a list of basic options and switches use:
+Basic options:
 
     python sqlmap.py -h
 
-To get a list of all options and switches use:
+All options (the **Host scan** group holds the new switches):
 
     python sqlmap.py -hh
 
-You can find a sample run [here](https://asciinema.org/a/46601).
-To get an overview of sqlmap capabilities, a list of supported features, and a description of all options and switches, along with examples, you are advised to consult the [user's manual](https://github.com/sqlmapproject/sqlmap/wiki/Usage).
+Everything sqlmap can do still works exactly as before — `--host-scan` is purely additive.
 
-Links
+Host scan
 ----
 
-* Homepage: https://sqlmap.org
-* Download: [.tar.gz](https://github.com/sqlmapproject/sqlmap/tarball/master) or [.zip](https://github.com/sqlmapproject/sqlmap/zipball/master)
-* Commits RSS feed: https://github.com/sqlmapproject/sqlmap/commits/master.atom
-* Issue tracker: https://github.com/sqlmapproject/sqlmap/issues
-* User's manual: https://github.com/sqlmapproject/sqlmap/wiki
-* Frequently Asked Questions (FAQ): https://github.com/sqlmapproject/sqlmap/wiki/FAQ
-* X: [@sqlmap](https://x.com/sqlmap)
-* Demos: [https://www.youtube.com/user/inquisb/videos](https://www.youtube.com/user/inquisb/videos)
-* Playground: https://sekumart.sekuripy.hr
-* Screenshots: https://github.com/sqlmapproject/sqlmap/wiki/Screenshots
+Point it at a host and let it find, test, and report the SQL injection paths:
 
-Translations
+    python sqlmap.py --host-scan -u "http://target/" --batch --i-am-authorized \
+        --param-mine --max-rps 10 --scan-formats sarif,csv --scan-report ./report
+
+Scan authenticated (login-gated endpoints are invisible otherwise):
+
+    python sqlmap.py --host-scan -u "http://target/" --batch --i-am-authorized \
+        --scan-login-url "http://target/login" --scan-login-data "user=admin&pass=secret" \
+        --login-check-url "http://target/account" --logged-in-regexp "Sign out"
+
+Scan an entire scope in parallel and merge the results:
+
+    python sqlmaprecon.py --fleet-file scope.txt --fleet-workers 8 --output-dir out \
+        --fleet-report out/combined -- --scan-profile deep --detect-only --max-rps 10
+
+The full option reference, guardrails, and examples live in **[doc/host-scan.md](./doc/host-scan.md)**.
+
+> **Authorized use only.** Host-scan is aggressive by design. Only run it against systems you own or are
+> explicitly authorized to test. It refuses to run under `--batch` unless you pass `--i-am-authorized`, and a
+> fail-closed `--scan-allowlist` is available for broad scopes.
+
+Credits & license
 ----
 
-* [Arabic](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-ar-AR.md)
-* [Bengali](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-bn-BD.md)
-* [Bulgarian](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-bg-BG.md)
-* [Chinese](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-zh-CN.md)
-* [Croatian](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-hr-HR.md)
-* [Dutch](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-nl-NL.md)
-* [French](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-fr-FR.md)
-* [Georgian](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-ka-GE.md)
-* [German](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-de-DE.md)
-* [Greek](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-gr-GR.md)
-* [Hindi](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-in-HI.md)
-* [Indonesian](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-id-ID.md)
-* [Italian](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-it-IT.md)
-* [Japanese](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-ja-JP.md)
-* [Korean](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-ko-KR.md)
-* [Kurdish (Central)](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-ckb-KU.md)
-* [Persian](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-fa-IR.md)
-* [Polish](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-pl-PL.md)
-* [Portuguese](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-pt-BR.md)
-* [Russian](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-ru-RU.md)
-* [Serbian](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-rs-RS.md)
-* [Slovak](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-sk-SK.md)
-* [Spanish](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-es-MX.md)
-* [Turkish](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-tr-TR.md)
-* [Ukrainian](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-uk-UA.md)
-* [Vietnamese](https://github.com/sqlmapproject/sqlmap/blob/master/doc/translations/README-vi-VN.md)
+* Upstream tool: **sqlmap** — https://sqlmap.org — © 2006-2026 Bernardo Damele Assumpcao Guimaraes,
+  Miroslav Stampar. See [`doc/THANKS.md`](./doc/THANKS.md) and [`doc/AUTHORS`](./doc/AUTHORS).
+* This fork and its `lib/scanner/` additions are released under the same **GPLv2** — see [`LICENSE`](./LICENSE)
+  and [`NOTICE`](./NOTICE).
+* Third-party components: [`doc/THIRD-PARTY.md`](./doc/THIRD-PARTY.md).
