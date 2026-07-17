@@ -20,6 +20,11 @@ CLAUDE.md
 # host-scan run artifacts
 target-report.*
 host-scan-*.*
+report.json
+report.md
+report.html
+report.sarif
+report.csv
 *-report.json
 *-report.md
 *-report.html

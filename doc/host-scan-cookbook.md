@@ -1,8 +1,8 @@
 <!--
-  sqlmap-hostscan cookbook — a fork of sqlmapproject/sqlmap (GPLv2). See NOTICE.
+  premium-sqlmap cookbook — a fork of sqlmapproject/sqlmap (GPLv2). See NOTICE.
 -->
 
-# 🎯 sqlmap-hostscan — Cookbook & Parameter Reference
+# 🎯 premium-sqlmap — Cookbook & Parameter Reference
 
 > Point it at a **host**, not a URL. It discovers the injectable surface, tests every candidate with
 > sqlmap's engine, and hands you one submittable report.
@@ -13,7 +13,7 @@
         ___
        __H__
  ___ ___[.]_____ ___ ___   {1.10.7.105#dev | hostscan-1.0}
-|_ -| . [.]     | .'| . |   sqlmap-hostscan
+|_ -| . [.]     | .'| . |   premium-sqlmap
 |___|_  [.]_|_|_|__,|  _|   whole-host SQL injection discovery
       |_|V...       |_|
 ```
@@ -340,5 +340,5 @@ Host-scan actively crawls, mines, and injects across an entire host — **far** 
 - Use `--detect-only` when you must prove exploitability *is possible* without touching data.
 - Respect program rate limits with `--max-rps` and stealth flags.
 
-_sqlmap-hostscan is a GPLv2 fork of [sqlmapproject/sqlmap](https://github.com/sqlmapproject/sqlmap). See
+_premium-sqlmap is a GPLv2 fork of [sqlmapproject/sqlmap](https://github.com/sqlmapproject/sqlmap). See
 `NOTICE` and `README.md` for attribution._

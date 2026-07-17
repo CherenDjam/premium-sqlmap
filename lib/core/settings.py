@@ -35,8 +35,8 @@ DEV_EMAIL_ADDRESS = "dev@sqlmap.org"
 # used to route crash reports + '--update' at the fork rather than the upstream tracker.
 # NOTE: set FORK_REPO to your fork's GitHub URL before publishing.
 FORK = "hostscan-1.0"
-FORK_NAME = "sqlmap-hostscan"
-FORK_REPO = "https://github.com/YOUR-USERNAME/sqlmap-hostscan"
+FORK_NAME = "premium-sqlmap"
+FORK_REPO = "https://github.com/CherenDjam/premium-sqlmap"
 
 ISSUES_PAGE = "%s/issues/new" % FORK_REPO
 GIT_REPOSITORY = "%s.git" % FORK_REPO

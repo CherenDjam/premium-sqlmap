@@ -1,4 +1,4 @@
-# sqlmap-hostscan ![](https://raw.githubusercontent.com/sqlmapproject/sqlmap/refs/heads/gh-pages/favicon-32.png)
+# premium-sqlmap ![](https://raw.githubusercontent.com/sqlmapproject/sqlmap/refs/heads/gh-pages/favicon-32.png)
 
 [![Python 2.7|3.x](https://img.shields.io/badge/python-2.7|3.x-yellow.svg)](https://www.python.org/) [![License](https://img.shields.io/badge/license-GPLv2-red.svg)](./LICENSE) [![fork of sqlmap](https://img.shields.io/badge/fork%20of-sqlmapproject%2Fsqlmap-blue.svg)](https://github.com/sqlmapproject/sqlmap)
 
@@ -11,7 +11,7 @@
 > made. See [`NOTICE`](./NOTICE). If you want the original tool, get it at
 > [sqlmapproject/sqlmap](https://github.com/sqlmapproject/sqlmap).
 
-Vanilla sqlmap tests a URL/parameter **you already know is there**. `sqlmap-hostscan` points at a whole host,
+Vanilla sqlmap tests a URL/parameter **you already know is there**. `premium-sqlmap` points at a whole host,
 **discovers** the injectable surface for you, tests every candidate with sqlmap's engine, and hands you one
 consolidated, submittable report — with guardrails so it stays authorized-use only.
 
@@ -36,7 +36,7 @@ Installation
 
 Preferably clone the repository:
 
-    git clone --depth 1 <this-fork-url> sqlmap-hostscan
+    git clone --depth 1 https://github.com/CherenDjam/premium-sqlmap.git premium-sqlmap
 
 Works out of the box with [Python](https://www.python.org/download/) **2.7** and **3.x** on any platform, with
 no required third-party packages (optional features soft-degrade when their libraries are absent).

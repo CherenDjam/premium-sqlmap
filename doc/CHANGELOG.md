@@ -1,4 +1,4 @@
-# sqlmap-hostscan fork 1.0 (2026-07-16)
+# premium-sqlmap fork 1.0 (2026-07-16)
 
 Fork of sqlmapproject/sqlmap adding a whole-host SQL injection discovery layer (`--host-scan`). See
 [doc/host-scan.md](host-scan.md) for full usage.
