@@ -30,3 +30,6 @@ results-*.csv
 fleet-output/
 *.sqlite
 *.sqlite3
+# ...but always keep the documentation (host-scan-*.md would otherwise match above)
+!doc/host-scan.md
+!doc/host-scan-cookbook.md

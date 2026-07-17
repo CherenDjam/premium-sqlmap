@@ -73,7 +73,9 @@ Scan an entire scope in parallel and merge the results:
     python sqlmaprecon.py --fleet-file scope.txt --fleet-workers 8 --output-dir out \
         --fleet-report out/combined -- --scan-profile deep --detect-only --max-rps 10
 
-The full option reference, guardrails, and examples live in **[doc/host-scan.md](./doc/host-scan.md)**.
+The full option reference and guardrails live in **[doc/host-scan.md](./doc/host-scan.md)**, and a
+copy-paste **cookbook** with every parameter explained + example commands for each scenario is in
+**[doc/host-scan-cookbook.md](./doc/host-scan-cookbook.md)**.
 
 > **Authorized use only.** Host-scan is aggressive by design. Only run it against systems you own or are
 > explicitly authorized to test. It refuses to run under `--batch` unless you pass `--i-am-authorized`, and a
